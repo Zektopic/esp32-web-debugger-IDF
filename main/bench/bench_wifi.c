@@ -133,7 +133,11 @@ static void ping_gateway(bench_ctx_t *ctx)
     cfg.interval_ms = 100;
     cfg.timeout_ms = 1000;
     ip_addr_t target;
-    ipaddr_aton(gw, &target);
+    if (!ipaddr_aton(gw, &target)) {
+        bench_note(ctx, "Ping skipped: invalid gateway address (%s).", gw);
+        vSemaphoreDelete(st.done);
+        return;
+    }
     cfg.target_addr = target;
 
     esp_ping_callbacks_t cbs = { .on_ping_success = on_ping_ok, .on_ping_end = on_ping_end, .cb_args = &st };
@@ -167,6 +171,10 @@ static void tcp_upload(bench_ctx_t *ctx)
         return;
     }
     int port = bench_param_int(ctx, "port", 5001);
+    if (port < 1 || port > 65535) {
+        bench_fail(ctx, "Invalid TCP port %d (expected 1-65535)", port);
+        return;
+    }
     int kb = bench_param_int(ctx, "kb", 2048);
     if (kb < 64) kb = 64;
     if (kb > 16384) kb = 16384;
@@ -223,7 +231,7 @@ static void tcp_upload(bench_ctx_t *ctx)
 
     if (sent < total) {
         bench_fail(ctx, "Upload aborted after %u KB", (unsigned)(sent / 1024));
-    } else {
+    } else if (dt > 0) {
         bench_metric(ctx, "TCP upload throughput", sent * 8.0 / (double)dt, "Mbit/s");
         bench_text(ctx, "TCP upload", "%u KB to %s:%d in %.0f ms", (unsigned)(sent / 1024), host, port, dt / 1000.0);
     }

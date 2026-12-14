@@ -53,3 +53,9 @@ sdkconfig.old
 *.bin
 !docs/**/*.bin
 *.cache/
+
+# Local secrets & OS artifacts
+.env
+.env.*
+!.env.example
+.DS_Store

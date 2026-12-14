@@ -32,15 +32,12 @@ jobs:
       - name: Configure Git safe directory
         run: git config --global --add safe.directory '*'
 
-      - name: Fix git ownership
-        run: git config --global --add safe.directory ${{ github.workspace }}
-
       - name: Set VERSION environment variable from file
-        run: echo "VERSION=$(head -1 version)" >> $GITHUB_ENV
+        run: echo "VERSION=$(head -1 version)" >> "$GITHUB_ENV"
 
       - name: Update firmware version in source files
         run: |
-          sed -i -e 's/DEV-VERSION/${{ env.VERSION }}/g' CMakeLists.txt
+          sed -i -e "s/DEV-VERSION/${VERSION}/g" CMakeLists.txt
 
       - name: Minify HTML files
         run: |
@@ -60,7 +57,7 @@ jobs:
           . /opt/esp/idf/export.sh
           folder="build"
           chip="${{ matrix.target.chip }}"
-          version="${{ env.VERSION }}"
+          version="${VERSION}"
           boot_offset="${{ matrix.target.boot_offset }}"
           ota_dir="release/ota/${{ matrix.target.ota_dir }}"
           boot_offset_dec=$((boot_offset))
@@ -135,11 +132,11 @@ jobs:
       - name: Configure Git safe directory
         run: git config --global --add safe.directory '*'
       - name: Set VERSION environment variable from file
-        run: echo "VERSION=$(head -1 version)" >> $GITHUB_ENV
+        run: echo "VERSION=$(head -1 version)" >> "$GITHUB_ENV"
 
       - name: Check if Git tag already exists
         run: |
-          TAG="v${{ env.VERSION }}"
+          TAG="v${VERSION}"
           if git show-ref --tags --verify --quiet "refs/tags/${TAG}" && [[ "${TAG}" != *"DEV"* ]]; then
             echo "Tag ${TAG} already exists, updating existing release."
           fi
@@ -204,11 +201,11 @@ jobs:
 
       - name: Set release branch for dev
         if: github.ref == 'refs/heads/dev'
-        run: echo "RELEASE_BRANCH=releases-staging" >> $GITHUB_ENV
+        run: echo "RELEASE_BRANCH=releases-staging" >> "$GITHUB_ENV"
 
       - name: Set release branch for main/master
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-        run: echo "RELEASE_BRANCH=releases-production" >> $GITHUB_ENV
+        run: echo "RELEASE_BRANCH=releases-production" >> "$GITHUB_ENV"
 
       - name: Deploy OTA branch
         uses: JamesIves/github-pages-deploy-action@v4

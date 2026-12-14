@@ -150,14 +150,18 @@ static void handle_text_command(int fd, const char *msg)
         esp_err_t err;
         if (strcmp(word, "PWM") == 0) err = gpio_mgr_set_pwm(pin, 1000, duty);
         else if (strcmp(word, "OUTPUT") == 0) err = gpio_mgr_set_mode(pin, PIN_MODE_OUTPUT);
-        else err = gpio_mgr_set_mode(pin, PIN_MODE_INPUT);
+        else if (strcmp(word, "INPUT") == 0) err = gpio_mgr_set_mode(pin, PIN_MODE_INPUT);
+        else err = ESP_ERR_INVALID_ARG;
         if (err != ESP_OK) send_error(fd, "pin mode not supported on this pin");
         broadcast_pins();
     } else if (sscanf(msg, "WRITE:%d,%d", &pin, &val) == 2) {
         if (gpio_mgr_write(pin, val != 0) != ESP_OK) send_error(fd, "pin is not an output");
         broadcast_pins();
     } else if (sscanf(msg, "PWM:%d,%d,%d", &pin, &val, &duty) >= 2) {
-        if (gpio_mgr_set_pwm(pin, (uint32_t)val, (uint32_t)duty) != ESP_OK) send_error(fd, "PWM setup failed (frequency/duty/channel)");
+        if (val <= 0 || duty < 0 || duty > 100 ||
+            gpio_mgr_set_pwm(pin, (uint32_t)val, (uint32_t)duty) != ESP_OK) {
+            send_error(fd, "PWM setup failed (frequency/duty/channel)");
+        }
         broadcast_pins();
     } else if (sscanf(msg, "OSCILLO:%d", &pin) == 1) {
         if (adc_scope_select(pin) != ESP_OK) send_error(fd, "pin has no ADC1 channel");
@@ -167,15 +171,17 @@ static void handle_text_command(int fd, const char *msg)
     } else if (strncmp(msg, "UART_SEND:", 10) == 0) {
         buses_uart_write(msg + 10, strlen(msg + 10));
     } else if (sscanf(msg, "UART_BAUD:%d", &val) == 1) {
-        if (buses_uart_set_baud((uint32_t)val) != ESP_OK) send_error(fd, "invalid baud rate");
+        if (val <= 0 || buses_uart_set_baud((uint32_t)val) != ESP_OK) send_error(fd, "invalid baud rate");
     } else if (strcmp(msg, "UART_READ") == 0) {
-        char in[128];
-        int n = buses_uart_read(in, sizeof(in));
+        char in[129];
+        int n = buses_uart_read(in, sizeof(in) - 1);
+        for (int i = 0; i < n; i++) {
+            unsigned char c = (unsigned char)in[i];
+            if ((c < 0x20 && c != '\n' && c != '\r' && c != '\t') || c >= 0x7F) in[i] = '.';
+        }
+        in[n] = '\0';
         cJSON *o = cJSON_CreateObject();
-        for (int i = 0; i < n; i++) if ((unsigned char)in[i] >= 0x80) in[i] = '.';
-        char *text = strndup(in, n);
-        cJSON_AddStringToObject(o, "uart", text ? text : "");
-        free(text);
+        cJSON_AddStringToObject(o, "uart", in);
         broadcast_owned(cJSON_PrintUnformatted(o));
         cJSON_Delete(o);
     } else if (strcmp(msg, "I2C_SCAN") == 0) {
@@ -275,6 +281,7 @@ static esp_err_t send_file(httpd_req_t *req, const char *path)
     }
     httpd_resp_set_type(req, mime_for(path));
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
     esp_err_t err = ESP_OK;
     size_t n;
     while (err == ESP_OK && (n = fread(chunk, 1, FILE_CHUNK_BYTES, f)) > 0) {
@@ -299,7 +306,8 @@ static esp_err_t static_handler(httpd_req_t *req)
     char path[64] = "/spiffs";
     const char *uri = req->uri;
     size_t len = strcspn(uri, "?#");
-    if (len == 0 || len > 40 || strstr(uri, "..") != NULL) {
+    if (len == 0 || uri[0] != '/' || len > 40 ||
+        strstr(uri, "..") != NULL || strchr(uri, '\\') != NULL || strchr(uri, '%') != NULL) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bad path");
     }
     strncat(path, uri, len);
@@ -313,6 +321,7 @@ static esp_err_t send_json(httpd_req_t *req, cJSON *obj)
     if (!s) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Out of memory");
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
     esp_err_t err = httpd_resp_sendstr(req, s);
     cJSON_free(s);
     return err;
@@ -344,6 +353,12 @@ esp_err_t web_server_start(void)
 {
     s_clients_lock = xSemaphoreCreateMutex();
     s_send_lock = xSemaphoreCreateMutex();
+    if (!s_clients_lock || !s_send_lock) {
+        if (s_clients_lock) { vSemaphoreDelete(s_clients_lock); s_clients_lock = NULL; }
+        if (s_send_lock) { vSemaphoreDelete(s_send_lock); s_send_lock = NULL; }
+        ESP_LOGE(TAG, "failed to allocate server mutexes");
+        return ESP_ERR_NO_MEM;
+    }
     memset(s_clients, -1, sizeof(s_clients));
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
