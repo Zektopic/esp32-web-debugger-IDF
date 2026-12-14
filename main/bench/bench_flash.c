@@ -79,7 +79,9 @@ static void write_tests(bench_ctx_t *ctx)
         bench_note(ctx, "No `bench` partition in the partition table: erase/write test skipped.");
         return;
     }
-    size_t size = (size_t)bench_param_int(ctx, "size_kb", 64) * 1024;
+    int size_kb = bench_param_int(ctx, "size_kb", 64);
+    if (size_kb < 4) size_kb = 4;
+    size_t size = (size_t)size_kb * 1024;
     size = (size / SECTOR) * SECTOR;
     if (size < SECTOR) size = SECTOR;
     if (size > part->size) size = part->size;

@@ -101,7 +101,7 @@ esp_err_t wifi_mgr_start(void)
 
     wifi_config_t ap = { 0 };
     strlcpy((char *)ap.ap.ssid, CONFIG_WEBDBG_AP_SSID, sizeof(ap.ap.ssid));
-    ap.ap.ssid_len = strlen(CONFIG_WEBDBG_AP_SSID);
+    ap.ap.ssid_len = strlen((char *)ap.ap.ssid);
     ap.ap.channel = CONFIG_WEBDBG_AP_CHANNEL;
     ap.ap.max_connection = CONFIG_WEBDBG_AP_MAX_CONN;
     if (strlen(CONFIG_WEBDBG_AP_PASSWORD) >= 8) {

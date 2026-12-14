@@ -1,8 +1,27 @@
 # ESP32 Web Debugger (Pure ESP-IDF)
 
+[![Build and Release Firmware](https://github.com/Zektopic/esp32-web-debugger-IDF/actions/workflows/build.yml/badge.svg)](https://github.com/Zektopic/esp32-web-debugger-IDF/actions/workflows/build.yml)
+[![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v5.3.1-E7352C?logo=espressif&logoColor=white)](https://docs.espressif.com/projects/esp-idf/en/v5.3.1/)
+[![Targets](https://img.shields.io/badge/Targets-ESP32%20%7C%20S2%20%7C%20S3%20%7C%20C2%20%7C%20C3%20%7C%20C6%20%7C%20H2-007ACC)](#supported-chips)
+[![Web Flasher](https://img.shields.io/badge/Web%20Flasher-esptool--js-2EA043)](https://zektopic.github.io/esp32-web-debugger-IDF/)
+
 A web-based GPIO / bus / analog debugger **and hardware benchmark suite** for the ESP32 family, written entirely in **ESP-IDF v5.3** (no Arduino). Flash it, join its Wi-Fi network (or let it join yours), open the page and you get live pin control, an oscilloscope, UART/I2C tools and one-click benchmarks for every major block of the chip: CPU, RAM, flash, crypto accelerators, RTOS, GPIO, UART, I2C, LEDs, ULP / LP core, die temperature and Wi-Fi.
 
 The same source tree builds for every Wi-Fi capable ESP32 variant. What each chip can do (usable pins, ADC channels, temperature sensor, ULP flavour, crypto blocks, ...) is detected from ESP-IDF's SOC capability macros, and the UI and the benchmark list adapt to it. Chip-specific tests simply report "not available on this chip".
+
+## Contents
+
+- [Features](#features)
+- [Supported chips](#supported-chips)
+- [Quick start](#quick-start)
+- [Benchmarks](#benchmarks)
+- [HTTP / WebSocket API](#http--websocket-api)
+- [Flash layout (`partitions.csv`, 2 MB image)](#flash-layout-partitionscsv-2-mb-image)
+- [Project layout](#project-layout)
+- [Building in CI](#building-in-ci)
+- [What has and hasn't been verified](#what-has-and-hasnt-been-verified)
+- [Notes & Security](#notes)
+- [Contributing & License](#contributing)
 
 ---
 
@@ -176,13 +195,11 @@ data/index.html        the web UI (single file)
 - The Wi-Fi scan moves the radio off-channel; the web page may pause and reconnect for a second or two.
 - The GPIO benchmark and the pin controls drive real pins. Do not use pins connected to relays, motors, strapping circuits, etc.
 
-## 📬 License
-
-MIT — use it, remix it, contribute if you want.
-
 ## Security
 
-See [`SECURITY.md`](SECURITY.md) for supported versions and private vulnerability reporting. Do not open public issues for vulnerabilities.
+- **Local bench use only**: the HTTP server and `/ws` WebSocket control interface are unauthenticated and run over plain HTTP. Use this firmware on a trusted local bench network, never exposed to untrusted networks.
+- **Change the default AP password**: the built-in SoftAP defaults to SSID `ESP32-Debugger` and password `12345678` (configured in `idf.py menuconfig` → *ESP32 Web Debugger → Wi-Fi*). Change this before using the board in a shared environment, and avoid committing custom `sdkconfig` files containing Wi-Fi credentials.
+- **Responsible disclosure**: see [`SECURITY.md`](SECURITY.md) for supported versions and private vulnerability reporting. Do not open public issues for security vulnerabilities.
 
 ## Contributing
 
@@ -190,4 +207,4 @@ Issues and pull requests are welcome. Keep changes focused, describe testing, an
 
 ## License
 
-No license has been specified yet. Until the owner adds a `LICENSE` file, all rights are reserved — please open an issue before reusing code. *(Adding a LICENSE (e.g. MIT) is recommended as a follow-up owner decision; this PR does not choose a license for you.)*
+No `LICENSE` file is currently present in the repository. Until the repository owner adds a `LICENSE` file, please check with the owner before redistributing or reusing code.
